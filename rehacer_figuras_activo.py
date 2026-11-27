@@ -23,7 +23,10 @@ for r in csv.DictReader(open(TAB / "midterm_resultados.csv", encoding="utf-8")):
 proto = {}
 for r in csv.DictReader(open(TAB / "midterm_protocolo.csv", encoding="utf-8")):
     if r["bloque"] == "activo":
-        proto[r["dato"]] = float(r["valor"])
+        try:
+            proto[r["dato"]] = float(r["valor"])
+        except ValueError:
+            proto[r["dato"]] = r["valor"]
 
 betas = sorted(float(f["modelo"][4:]) for f in filas if f["modelo"].startswith("ev_b") and f["K"] == K)
 recs = sorted(int(f["modelo"][9:]) for f in filas if f["modelo"].startswith("recorte_M") and f["K"] == K)
@@ -36,7 +39,12 @@ curvas = {
 etq = {"activo_ev": f"β*={proto.get('beta_elegido', float('nan')):g}",
        "activo_recorte": f"M*={proto.get('recorte_elegido', float('nan')):g}",
        "activo_pct": f"λ*={proto.get('lambda_elegido', float('nan')):g}"}
+etqc = None                        # criterio B (consenso), si la corrida de midterm.py lo tiene
+if "beta_elegido_consenso" in proto:
+    etqc = {"activo_ev_c": f"β={proto['beta_elegido_consenso']:g}",
+            "activo_recorte_c": f"M={proto['recorte_elegido_consenso']:g}",
+            "activo_pct_c": f"λ={proto['lambda_elegido_consenso']:g}"}
 FIG.mkdir(exist_ok=True)
-act.figura_pareto(filas, curvas, K, FIG / "fig8_pareto_activo.png", FIG / "fig8_pareto_activo.pdf", elegidos=etq)
-act.figura_paneles(filas, curvas, K, FIG / "fig9_paneles_activo.png", FIG / "fig9_paneles_activo.pdf", elegidos=etq)
+act.figura_pareto(filas, curvas, K, FIG / "fig8_pareto_activo.png", FIG / "fig8_pareto_activo.pdf", elegidos=etq, elegidos_c=etqc)
+act.figura_paneles(filas, curvas, K, FIG / "fig9_paneles_activo.png", FIG / "fig9_paneles_activo.pdf", elegidos=etq, elegidos_c=etqc)
 print("listo: figuras/fig8_pareto_activo.* y figuras/fig9_paneles_activo.*")
