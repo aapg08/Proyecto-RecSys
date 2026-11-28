@@ -26,7 +26,10 @@ def leer(nombre):
 
 
 def num(v):
-    return float(v) if v not in ("", None) else float("nan")
+    try:
+        return float(v) if v not in ("", None) else float("nan")
+    except ValueError:                 # p. ej. criterio_consenso = "aporte+valor"
+        return float("nan")
 
 
 R = {r["modelo"]: r for r in leer("midterm_resultados.csv") if int(r["K"]) == K}
@@ -196,7 +199,7 @@ S = [r"\begin{table}[ht]", r"\centering", r"\footnotesize",
      rf"con Recall@{K} $\geq {M['tolAf']}\times$ el del LTR ({M['recLTRval']}).}}", r"\label{tab:anexo_activo_seleccion}",
      r"\begin{tabular}{@{}l r cc cc@{}}", r"\toprule",
      rf"\textbf{{Familia}} & \textbf{{Parámetro}} & \textbf{{Recall@{K}}} & \textbf{{$V$ ($\times10^{{-3}}$)}} & \textbf{{Cumple tol.}} & \textbf{{Elegido}} \\ \midrule"]
-NOM = {"ltr": "LTR", "ev": "EV ($\\beta$)", "recorte": "Recorte ($M$)", "pct": "Percentiles ($\\lambda$)"}
+NOM = {"random": "Random (esperado)", "ltr": "LTR", "ev": "EV ($\\beta$)", "recorte": "Recorte ($M$)", "pct": "Percentiles ($\\lambda$)"}
 prev = None
 for r in SEL:
     if prev is not None and r["familia"] != prev:

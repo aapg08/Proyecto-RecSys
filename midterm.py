@@ -30,6 +30,16 @@ Usa EXACTAMENTE el protocolo de baselines.py (H1) y agrega:
   propuesto  score = lam * pct(afinidad ltr) + (1 - lam) * pct(dVar), con pct = percentil
              dentro de las candidatas del evento. lam = 1 es ltr; lam = 0 es consenso.
 
+  content_emb  Content-based con embeddings multilingües (coseno entre la nota y el perfil medio del
+             evaluador; solo si existe embeddings.npy). Se compara con content_based (TF-IDF) en total y
+             POR ESCRITURA de la nota evaluada (latina vs. no latina, japonesa, árabe, ...).
+
+  activo_*   Recomendador multiobjetivo de activo.py (reglas ev / recorte / pct). El parámetro de cada
+             regla se elige en validación con dos criterios fijados antes de mirar test:
+               activo_ev, activo_recorte, activo_pct        criterio A: máx. V@K s.a. Recall@K >= tol x LTR
+               activo_ev_c, activo_recorte_c, activo_pct_c  criterio B: máx. Recall@K s.a. AporteMinoría@K y
+                                                            V@K >= los de una asignación aleatoria (Random)
+
 Métricas (K en --ks), con IC 95% por bootstrap sobre evaluadores:
   Recall@K, NDCG@K           relevante = la nota que el evaluador efectivamente evaluó
                              (cualquier valoración: útil, algo útil o no útil).
@@ -48,8 +58,12 @@ Salidas:
   tablas/midterm_lambda.csv       barrido de lambda (K = 10)
   tablas/midterm_protocolo.csv    conteos del protocolo (incluye eventos perdidos por nota decidida)
   tablas/ltr_importancia.csv      importancia por permutación de las features del baseline entrenado
+  tablas/activo_seleccion.csv     barrido en validación con las marcas de los criterios A y B
+  tablas/activo_sensibilidad.csv  parámetro que elegiría cada criterio con otras tolerancias/exigencias
+  tablas/recall_por_escritura.csv Recall/NDCG por escritura de la nota evaluada (IC 95% por bootstrap)
   figuras/fig7_tradeoff.png/.pdf  afinidad vs consenso
-  data/midterm/eventos_test.npz   rangos por modelo y evento
+  figuras/fig8, fig9              curvas del recomendador activo (★ criterio A, ◇ criterio B)
+  data/midterm/eventos_test.npz   rangos por modelo y evento (+ escritura de la nota evaluada)
 """
 
 import argparse
@@ -94,10 +108,16 @@ def parse_args(argv=None):
     ap.add_argument("--lambda-principal", type=float, default=0.5)
     # --- recomendador activo (activo.py) ---
     ap.add_argument("--sin-activo", action="store_true", help="no correr el diseño de activo.py (solo la versión original)")
-    ap.add_argument("--betas", type=float, nargs="+", default=[0.1, 0.25, 0.4, 0.6, 1.0, 2.0], help="exponente del valor en la regla 'ev'")
-    ap.add_argument("--recortes", type=int, nargs="+", default=[12, 15, 20, 30, 50, 100, 200], help="tamaño M del corte por afinidad ('recorte')")
+    ap.add_argument("--betas", type=float, nargs="+", default=[0.1, 0.15, 0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 1.0, 2.0],
+                    help="exponente del valor en la regla 'ev'")
+    ap.add_argument("--recortes", type=int, nargs="+", default=[12, 15, 20, 30, 40, 50, 70, 100, 200],
+                    help="tamaño M del corte por afinidad ('recorte')")
     ap.add_argument("--k-sel", type=int, default=10, help="K con que se elige el punto de operación en validación")
-    ap.add_argument("--tol-afinidad", type=float, default=0.9, help="se exige Recall@K >= tol * Recall@K del LTR")
+    ap.add_argument("--tol-afinidad", type=float, default=0.9, help="criterio A: se exige Recall@K >= tol * Recall@K del LTR")
+    ap.add_argument("--metricas-consenso", nargs="+", default=["aporte", "valor"], choices=["aporte", "valor", "dvar"],
+                    help="criterio B: métricas de consenso en que el top-K debe igualar o superar a Random")
+    ap.add_argument("--min-eventos-escritura", type=int, default=300,
+                    help="escrituras con al menos estos eventos de test se reportan por separado")
     ap.add_argument("--max-sel-events", type=int, default=3000, help="eventos de validación (no usados para entrenar) para elegir")
     ap.add_argument("--eps-rel", type=float, default=0.01, help="piso relativo del valor en log(V + eps)")
     ap.add_argument("--prior-scale", type=float, default=1.0, help="multiplica la ridge de cada nota en el estado de activo.py")
@@ -427,6 +447,7 @@ def experimento(D, historial, args):
     nombres_feat = ["log_pop", "log_pop_1h", "edad_h", "sim_tfidf"] + (["sim_emb"] if E is not None else []) \
         + ["escritura", "log_hist"]
     IDX_TFIDF = 3
+    IDX_EMB = 4 if E is not None else None
 
     def features(cand, prof, u, t):
         pop, lag = cnt[cand], cnt_lag[cand]
@@ -462,7 +483,8 @@ def experimento(D, historial, args):
             u_s = int(np.searchsorted(prof_val["users"], r))
             f_s = float(buscar(D["post_r"], D["post_f"], np.array([r]))[0])
             V_s = act.valor_decision(est, cand, f_s)[0]
-            sel.append(dict(F=features(cand, prof_val, u_s, t), V=V_s, dvar=consenso(cand, f_s)[0], pos=pos))
+            dv_s, ap_s = consenso(cand, f_s)
+            sel.append(dict(F=features(cand, prof_val, u_s, t), V=V_s, dvar=dv_s, ap=ap_s, lado=f_s != 0, pos=pos))
         negs = np.delete(cand, pos)
         if len(negs) == 0:
             continue
@@ -502,7 +524,7 @@ def experimento(D, historial, args):
 
     sel_res = None
     if ACT:
-        lam_sel = sorted(set(args.lambdas + [0.99, 0.95]))
+        lam_sel = sorted(set(args.lambdas + [0.99, 0.98, 0.97, 0.95]))
         if sel:
             Fs = np.vstack([z["F"] for z in sel])
             ps = clf.predict_proba(Fs)[:, 1]
@@ -511,28 +533,36 @@ def experimento(D, historial, args):
                 z["logit"] = act.logit(ps[off:off + len(z["V"])])
                 off += len(z["V"])
             sel_res = act.seleccionar(sel, args.betas, args.recortes, lam_sel, args.k_sel, args.tol_afinidad,
-                                      args.eps_rel, args.seed)
+                                      args.eps_rel, args.seed, tuple(args.metricas_consenso))
             for f_ in sel_res["filas"]:
+                marca = ("A" if f_.get("elegido") else " ") + ("B" if f_.get("elegido_consenso") else " ")
                 log(f"   sel {f_['familia']:<8s} {f_['param']:>8.3g}  recall@{args.k_sel} {f_['recall']:.4f}  "
-                    f"valor {f_['valor']:.3e}  {'<- elegido' if f_.get('elegido') else ''}")
+                    f"valor {f_['valor']:.3e}  aporte {f_['aporte']:.4f}  dVar {f_['dvar']:.3e}  {marca}")
         else:
             log("AVISO: sin eventos de selección; se usan parámetros por defecto (ev β=1, recorte M=50, pct λ=0.9)")
-            sel_res = dict(T=1.0, filas=[], elegido=dict(ev=1.0, recorte=50, pct=0.9), recall_ltr_val=float("nan"))
-        el = sel_res["elegido"]
+            sel_res = dict(T=1.0, filas=[], elegido=dict(ev=1.0, recorte=50, pct=0.9), recall_ltr_val=float("nan"),
+                           elegido_c=dict(ev=1.0, recorte=50, pct=0.9), sensibilidad=[],
+                           ref_random=dict(recall=np.nan, valor=np.nan, aporte=np.nan, dvar=np.nan))
+        el, elc, ref = sel_res["elegido"], sel_res["elegido_c"], sel_res["ref_random"]
         protocolo["activo"] = dict(eventos_seleccion=len(sel), k_sel=args.k_sel, tol_afinidad=args.tol_afinidad,
                                    T_calibracion=sel_res["T"], beta_elegido=el["ev"], recorte_elegido=el["recorte"],
-                                   lambda_elegido=el["pct"], recall_ltr_validacion=sel_res["recall_ltr_val"], umbral_crh=umbral)
-        log(f"punto de operación elegido en validación: ev β={el['ev']:g} | recorte M={el['recorte']:g} | pct λ={el['pct']:g} "
-            f"| T={sel_res['T']:g}")
+                                   lambda_elegido=el["pct"], recall_ltr_validacion=sel_res["recall_ltr_val"], umbral_crh=umbral,
+                                   criterio_consenso="+".join(args.metricas_consenso),
+                                   beta_elegido_consenso=elc["ev"], recorte_elegido_consenso=elc["recorte"],
+                                   lambda_elegido_consenso=elc["pct"], aporte_random_validacion=ref["aporte"],
+                                   valor_random_validacion=ref["valor"], dvar_random_validacion=ref["dvar"])
+        log(f"criterio A (afinidad): ev β={el['ev']:g} | recorte M={el['recorte']:g} | pct λ={el['pct']:g} | T={sel_res['T']:g}")
+        log(f"criterio B (consenso >= Random en {'+'.join(args.metricas_consenso)}): ev β={elc['ev']:g} | "
+            f"recorte M={elc['recorte']:g} | pct λ={elc['pct']:g}")
         del sel
 
     # ---------------- 2) evaluación en test ----------------
     lams = [lam for lam in args.lambdas if 0 < lam < 1]
-    modelos = (["random", "most_popular", "content_based", "ltr", "consenso"]
-               + [f"propuesto_l{lam:g}" for lam in lams])
+    modelos = (["random", "most_popular", "content_based"] + (["content_emb"] if E is not None else [])
+               + ["ltr", "consenso"] + [f"propuesto_l{lam:g}" for lam in lams])
     if ACT:
         modelos += (["valor"] + [f"ev_b{b:g}" for b in args.betas] + [f"recorte_M{m}" for m in args.recortes]
-                    + ["activo_ev", "activo_recorte", "activo_pct"])
+                    + ["activo_ev", "activo_recorte", "activo_pct", "activo_ev_c", "activo_recorte_c", "activo_pct_c"])
     n_ev = len(ev_te)
     rank = {m: np.zeros(n_ev, np.int32) for m in modelos}
     recs = {m: np.full((n_ev, KMAX), -1, np.int32) for m in modelos}
@@ -542,6 +572,7 @@ def experimento(D, historial, args):
     vd = {m: {K: np.full(n_ev, np.nan) for K in KS} for m in modelos}
     obs_vd = np.full(n_ev, np.nan)
     n_cand = np.zeros(n_ev, np.int32)
+    esc_obj = np.full(n_ev, -1, np.int64)        # escritura de la nota efectivamente evaluada
     visto = np.zeros(N, bool)
     ev_u = np.searchsorted(users_te, s_r[ev_te])
     f_ev = buscar(D["post_r"], D["post_f"], s_r[ev_te])
@@ -566,6 +597,7 @@ def experimento(D, historial, args):
             p = proba[off:off + n]
             off += n
             n_cand[e] = n
+            esc_obj[e] = esc[cand[pos]]
             visto[cand] = True
             jit = rng_s.random(n) * 1e-9
             sc = {"random": rng_s.random(n),
@@ -573,6 +605,8 @@ def experimento(D, historial, args):
                   "content_based": F[:, IDX_TFIDF] + jit,
                   "ltr": p + jit,
                   "consenso": dvar + jit}
+            if IDX_EMB is not None:
+                sc["content_emb"] = F[:, IDX_EMB] + jit
             pa, pv = pct(sc["ltr"]), pct(sc["consenso"])
             for lam in lams:
                 sc[f"propuesto_l{lam:g}"] = lam * pa + (1 - lam) * pv + jit
@@ -587,6 +621,10 @@ def experimento(D, historial, args):
                 sc["activo_ev"] = act.puntaje("ev", el["ev"], lg, Vd, dvar, T_, ee, jit)
                 sc["activo_recorte"] = act.puntaje("recorte", el["recorte"], lg, Vd, dvar, T_, ee, jit)
                 sc["activo_pct"] = act.puntaje("pct", el["pct"], lg, Vd, dvar, T_, ee, jit)
+                elc = sel_res["elegido_c"]
+                sc["activo_ev_c"] = act.puntaje("ev", elc["ev"], lg, Vd, dvar, T_, ee, jit)
+                sc["activo_recorte_c"] = act.puntaje("recorte", elc["recorte"], lg, Vd, dvar, T_, ee, jit)
+                sc["activo_pct_c"] = act.puntaje("pct", elc["pct"], lg, Vd, dvar, T_, ee, jit)
                 obs_vd[e] = Vd[pos]
             con_lado = f_ev[e] != 0
             obs_dv[e] = dvar[pos]
@@ -639,8 +677,34 @@ def experimento(D, historial, args):
     protocolo["test_resumen"] = dict(candidatas_mediana=float(np.median(n_cand)),
                                      candidatas_media=float(n_cand.mean()),
                                      random_recall10_esperado=float(np.mean(np.minimum(10, n_cand) / n_cand)))
+
+    # ---------------- 4) desglose por escritura de la nota evaluada ----------------
+    nombres_esc = [n_ for n_, _ in ESCRITURAS] + ["otra"]
+    grupos = [("todas", np.ones(n_ev, bool)), ("latina", esc_obj == 0), ("no_latina", esc_obj != 0)]
+    for k_ in range(1, N_ESC):
+        if (esc_obj == k_).sum() >= args.min_eventos_escritura:
+            grupos.append((nombres_esc[k_], esc_obj == k_))
+    m_esc = [m for m in ("random", "most_popular", "content_based", "content_emb", "ltr",
+                         "activo_ev", "activo_ev_c", "activo_recorte_c") if m in modelos]
+    por_esc = []
+    for gname, gm in grupos:
+        if not gm.any():
+            continue
+        for m in m_esc:
+            rk = rank[m][gm]
+            for K in KS:
+                hit = (rk <= K).astype(float)
+                ndcg = np.where(rk <= K, 1.0 / np.log2(rk + 1.0), 0.0)
+                f_ = dict(grupo=gname, modelo=m, K=K, eventos=int(gm.sum()), evaluadores=int(len(np.unique(ev_u[gm]))),
+                          recall=float(hit.mean()), ndcg=float(ndcg.mean()))
+                f_["recall_lo"], f_["recall_hi"] = boot_ci(hit, ev_u[gm], B, rng_b)
+                f_["ndcg_lo"], f_["ndcg_hi"] = boot_ci(ndcg, ev_u[gm], B, rng_b)
+                por_esc.append(f_)
+    protocolo["escrituras_test"] = {f"eventos_{nombres_esc[k_]}": int((esc_obj == k_).sum())
+                                    for k_ in range(N_ESC) if (esc_obj == k_).any()}
     return dict(filas=filas, protocolo=protocolo, importancia=importancia, modelos=modelos, lams=lams,
-                rank=rank, recs=recs, n_cand=n_cand, ev_u=ev_u, seleccion=sel_res)
+                rank=rank, recs=recs, n_cand=n_cand, ev_u=ev_u, seleccion=sel_res, por_escritura=por_esc,
+                esc_obj=esc_obj)
 
 
 # ---------------------------------------------------------------------------
@@ -650,9 +714,10 @@ COLS = ["modelo", "K", "recall", "recall_lo", "recall_hi", "ndcg", "ndcg_lo", "n
         "aporte_minoria", "aporte_lo", "aporte_hi", "reduccion_var", "redvar_lo", "redvar_hi",
         "valor_decision", "vd_lo", "vd_hi"]
 NOMBRES = {"random": "Random", "most_popular": "Most Popular", "content_based": "Content-based",
-           "ltr": "LTR (entrenado)", "consenso": "Consenso (dVar)", "observado": "Observado",
-           "valor": "Valor V (puro)", "activo_ev": "Activo EV*", "activo_recorte": "Activo recorte*",
-           "activo_pct": "Activo pct*"}
+           "content_emb": "Content-emb", "ltr": "LTR (entrenado)", "consenso": "Consenso (dVar)",
+           "observado": "Observado", "valor": "Valor V (puro)", "activo_ev": "Activo EV* (A)",
+           "activo_recorte": "Activo recorte* (A)", "activo_pct": "Activo pct* (A)", "activo_ev_c": "Activo EV* (B)",
+           "activo_recorte_c": "Activo recorte* (B)", "activo_pct_c": "Activo pct* (B)"}
 
 
 def nombre(m):
@@ -729,24 +794,34 @@ def guardar(R, args):
         fh.write("feature,importancia_auc,desv\n")
         for n_, m_, s_ in R["importancia"]:
             fh.write(f"{n_},{m_:.6f},{s_:.6f}\n")
-    np.savez_compressed(MID / "eventos_test.npz", n_cand=R["n_cand"], ev_u=R["ev_u"],
+    np.savez_compressed(MID / "eventos_test.npz", n_cand=R["n_cand"], ev_u=R["ev_u"], esc_obj=R["esc_obj"],
                         **{f"rank_{m}": R["rank"][m] for m in R["modelos"]})
+    escribir_csv(TAB / "recall_por_escritura.csv", R["por_escritura"],
+                 ["grupo", "modelo", "K", "eventos", "evaluadores", "recall", "recall_lo", "recall_hi",
+                  "ndcg", "ndcg_lo", "ndcg_hi"])
     if 10 in args.ks:
         figura_tradeoff(R, 10)
     if R.get("seleccion") is not None:
         sel_f = [dict(f, K=args.k_sel) for f in R["seleccion"]["filas"]]
         escribir_csv(TAB / "activo_seleccion.csv", sel_f,
-                     ["familia", "param", "K", "recall", "valor", "cumple_tol", "elegido"])
+                     ["familia", "param", "K", "recall", "valor", "aporte", "dvar", "cumple_tol", "elegido",
+                      "cumple_consenso", "elegido_consenso"])
+        escribir_csv(TAB / "activo_sensibilidad.csv", R["seleccion"].get("sensibilidad", []),
+                     ["criterio", "exigencia", "familia", "param", "recall", "valor", "aporte", "dvar"])
         K_fig = 10 if 10 in args.ks else sorted(args.ks)[0]
         curvas = {
             "percentiles (original)": ["ltr"] + [f"propuesto_l{l:g}" for l in sorted(R["lams"], reverse=True)] + ["consenso"],
             "utilidad esperada (β)": ["ltr"] + [f"ev_b{b:g}" for b in sorted(args.betas)] + ["valor"],
             "recorte por afinidad (M)": ["ltr"] + [f"recorte_M{m}" for m in sorted(args.recortes)] + ["valor"],
         }
-        el_ = R["seleccion"]["elegido"]
+        el_, elc_ = R["seleccion"]["elegido"], R["seleccion"]["elegido_c"]
         etq_ = {"activo_ev": f"β*={el_['ev']:g}", "activo_recorte": f"M*={el_['recorte']:g}", "activo_pct": f"λ*={el_['pct']:g}"}
-        act.figura_pareto(R["filas"], curvas, K_fig, FIG / "fig8_pareto_activo.png", FIG / "fig8_pareto_activo.pdf", elegidos=etq_)
-        act.figura_paneles(R["filas"], curvas, K_fig, FIG / "fig9_paneles_activo.png", FIG / "fig9_paneles_activo.pdf", elegidos=etq_)
+        etqc_ = {"activo_ev_c": f"β={elc_['ev']:g}", "activo_recorte_c": f"M={elc_['recorte']:g}",
+                 "activo_pct_c": f"λ={elc_['pct']:g}"}
+        act.figura_pareto(R["filas"], curvas, K_fig, FIG / "fig8_pareto_activo.png", FIG / "fig8_pareto_activo.pdf",
+                          elegidos=etq_, elegidos_c=etqc_)
+        act.figura_paneles(R["filas"], curvas, K_fig, FIG / "fig9_paneles_activo.png", FIG / "fig9_paneles_activo.pdf",
+                           elegidos=etq_, elegidos_c=etqc_)
         log("figuras/fig8_pareto_activo.png y fig9_paneles_activo.png")
 
     print("\n" + "=" * 96)
@@ -761,7 +836,13 @@ def guardar(R, args):
             co = f"{f['cobertura']:.3f}" if "cobertura" in f else "-"
             print(f"{nombre(f['modelo']):<22}{rec:>9}{nd:>9}{co:>9}{f['aporte_minoria']:>11.4f}"
                   f"{f['reduccion_var']:>10.4f}{f.get('valor_decision', float('nan')):>11.2e}")
-    log("Listo. tablas/midterm_*.csv")
+    K_e = 10 if 10 in args.ks else sorted(args.ks)[0]
+    print(f"\nRecall@{K_e} por escritura de la nota evaluada [IC 95%]")
+    for f in R["por_escritura"]:
+        if f["K"] == K_e and f["modelo"] in ("content_based", "content_emb", "ltr"):
+            print(f"  {f['grupo']:<11}{nombre(f['modelo']):<18}n={f['eventos']:>7,}  {f['recall']:.4f} "
+                  f"[{f['recall_lo']:.4f}, {f['recall_hi']:.4f}]")
+    log("Listo. tablas/midterm_*.csv, activo_*.csv, recall_por_escritura.csv")
 
 
 def main(argv=None):
