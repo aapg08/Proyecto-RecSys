@@ -1,0 +1,16 @@
+\begin{tabular}{@{}l c c c c@{}}
+\toprule
+@10 & \textbf{Recall} & \textbf{NDCG} & \textbf{Minority} & \textbf{V} {\footnotesize($10^{-3}$)} \\
+\midrule
+Random & 0.006 & 0.003 & 0.500 & 5.56 \\
+Most Popular & 0.077 & 0.042 & 0.494 & 0.09 \\
+Content TF-IDF & 0.062 & 0.031 & 0.485 & 5.20 \\
+Content embeddings & 0.031 & 0.016 & 0.489 & 4.84 \\
+LTR (affinity) & \textbf{0.302} & \textbf{0.171} & 0.471 & 1.65 \\
+\midrule
+EV-A ($\beta^*\!=\!0.2$) & 0.272 & 0.146 & 0.520 & 4.48 \\
+EV-B ($\beta^*\!=\!0.3$) & 0.237 & 0.124 & \textbf{0.554} & \textbf{6.23} \\
+\midrule
+Observed flow & -- & -- & 0.325 & 1.73 \\
+\bottomrule
+\end{tabular}

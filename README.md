@@ -51,6 +51,7 @@ pip install sentence-transformers      # solo para embeddings.py
 | 7 | `midterm.py` | Experimento principal: baselines, LTR, término de consenso, recomendador activo (usa `activo.py`) y desglose por escritura | ver sección 6 |
 | 8 | `generar_tex_activo.py` | Genera macros y tablas LaTeX del informe a partir de `tablas/` (y verifica las frases del texto) | `numeros_activo.tex`, `tabla_activo_*.tex` |
 | — | `rehacer_figuras_activo.py` | Rehace fig8/fig9 desde las tablas sin volver a correr `midterm.py` | `figuras/fig8*`, `figuras/fig9*` |
+| 9 | `figuras_poster.py` | Figuras, tabla y cifras del póster (en inglés) desde `tablas/`; después se compila `poster/poster.tex` con pdfLaTeX | `poster/fig_*.pdf`, `poster/tabla_poster.tex`, `poster/numeros_poster.tex` |
 
 `activo.py` no se ejecuta solo: es el módulo del recomendador activo que importa `midterm.py`.
 
@@ -146,5 +147,6 @@ Opciones útiles de `midterm.py`: `--tol-afinidad`, `--metricas-consenso aporte 
 data/            (no versionado) raw/, subset/, split/, baselines/, midterm/
 figuras/         figuras de los informes
 tablas/          tablas de resultados (versionadas)
+poster/          póster A1 (LaTeX, plantilla del curso); sus cifras y figuras salen de figuras_poster.py
 *.py             scripts, en el orden de la sección 3 (activo.py es un módulo)
 ```
