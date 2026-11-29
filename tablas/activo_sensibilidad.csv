@@ -1,0 +1,19 @@
+criterio,exigencia,familia,param,recall,valor,aporte,dvar
+A_afinidad,recall>=0.8xLTR,ev,0.300000,0.220667,0.006336,0.571100,0.001117
+A_afinidad,recall>=0.8xLTR,pct,0.980000,0.234000,0.003095,0.559017,0.001068
+A_afinidad,recall>=0.8xLTR,recorte,15.000000,0.246000,0.002354,0.487717,0.000678
+A_afinidad,recall>=0.85xLTR,ev,0.250000,0.232667,0.005371,0.551450,0.000998
+A_afinidad,recall>=0.85xLTR,pct,0.980000,0.234000,0.003095,0.559017,0.001068
+A_afinidad,recall>=0.85xLTR,recorte,15.000000,0.246000,0.002354,0.487717,0.000678
+A_afinidad,recall>=0.9xLTR,ev,0.200000,0.250333,0.004446,0.535467,0.000879
+A_afinidad,recall>=0.9xLTR,pct,0.990000,0.259000,0.002232,0.516983,0.000743
+A_afinidad,recall>=0.9xLTR,recorte,15.000000,0.246000,0.002354,0.487717,0.000678
+A_afinidad,recall>=0.95xLTR,ev,0.150000,0.259000,0.003544,0.517617,0.000758
+A_afinidad,recall>=0.95xLTR,pct,0.990000,0.259000,0.002232,0.516983,0.000743
+A_afinidad,recall>=0.95xLTR,recorte,12.000000,0.259000,0.001852,0.484100,0.000562
+B_consenso,>=Random en aporte,ev,0.100000,0.265000,0.002758,0.503750,0.000653
+B_consenso,>=Random en aporte,pct,0.990000,0.259000,0.002232,0.516983,0.000743
+B_consenso,>=Random en aporte,recorte,30.000000,0.143333,0.004723,0.527917,0.001068
+B_consenso,>=Random en aporte+valor,ev,0.300000,0.220667,0.006336,0.571100,0.001117
+B_consenso,>=Random en aporte+valor,pct,0.900000,0.070000,0.007386,0.705117,0.002642
+B_consenso,>=Random en aporte+valor,recorte,40.000000,0.111333,0.006209,0.558367,0.001257
