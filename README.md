@@ -57,6 +57,7 @@ Todos los scripts se ejecutan desde la raíz del repositorio, en este orden:
 | 8 | `generar_tex_activo.py` | Genera macros y tablas LaTeX del informe a partir de `tablas/` y verifica las cifras citadas en el texto | `numeros_activo.tex`, `tabla_activo_*.tex` |
 | — | `rehacer_figuras_activo.py` | *(Opcional)* Rehace fig8 y fig9 desde las tablas, sin volver a correr `midterm.py` | `figuras/fig8*`, `figuras/fig9*` |
 | 9 | `figuras_poster.py` | Figuras, tabla y cifras del póster a partir de `tablas/`. Después se compila `poster/poster.tex` con pdfLaTeX | `poster/fig_*.pdf`, `poster/tabla_poster.tex`, `poster/numeros_poster.tex` |
+| 10 | `generar_paper.py` | Tablas (LaTeX) y figura del paper a partir de `tablas/`: resultados K=10 con IC (dos bloques), K=5/20, Recall por escritura, barrido de validación con criterios A y B, importancia del LTR, y el entorno LaTeX que apila los paneles de la figura | `paper/tabla_*.tex`, `paper/fig_compromiso.pdf`, `paper/fig_compromiso.tex` |
 
 `activo.py` no se ejecuta por sí solo: es el módulo del recomendador activo que importa `midterm.py`.
 
@@ -136,6 +137,7 @@ Opciones útiles de `midterm.py`: `--tol-afinidad`, `--metricas-consenso aporte 
 data/            (no versionado) raw/, subset/, split/, baselines/, midterm/
 figuras/         figuras de los informes
 tablas/          tablas de resultados (versionadas)
+paper/          tablas y figura del paper (H3), generadas desde tablas/ con generar_paper.py
 poster/          póster (LaTeX, plantilla del curso); sus cifras y figuras salen de figuras_poster.py
 *.py             scripts, en el orden de la sección 3 (activo.py es un módulo)
 run.log          registro de la corrida completa de midterm.py
@@ -196,6 +198,7 @@ Run every script from the repository root, in this order:
 | 8 | `generar_tex_activo.py` | Generates LaTeX macros and tables from `tablas/` and checks the figures quoted in the text | `numeros_activo.tex`, `tabla_activo_*.tex` |
 | — | `rehacer_figuras_activo.py` | *(Optional)* Redraws fig8 and fig9 from the tables, without rerunning `midterm.py` | `figuras/fig8*`, `figuras/fig9*` |
 | 9 | `figuras_poster.py` | Poster figures, table and numbers from `tablas/`. Then compile `poster/poster.tex` with pdfLaTeX | `poster/fig_*.pdf`, `poster/tabla_poster.tex`, `poster/numeros_poster.tex` |
+| 10 | `generar_paper.py` | Paper (H3) tables and figure from `tablas/`: K=10 results with CIs (two blocks), K=5/20, Recall by script, validation sweep with criteria A and B, LTR importance, and the LaTeX environment that stacks the figure panels | `paper/tabla_*.tex`, `paper/fig_compromiso.pdf`, `paper/fig_compromiso.tex` |
 
 `activo.py` is not run on its own: it is the active-recommender module imported by `midterm.py`.
 
@@ -277,6 +280,7 @@ data/            (not committed) raw/, subset/, split/, baselines/, midterm/
 figuras/         report figures (Spanish labels)
 tablas/          result tables (committed; Spanish column names)
 poster/          poster (LaTeX, course template); its numbers and figures come from figuras_poster.py
+paper/          paper (H3) tables and figure, generated from tablas/ by generar_paper.py
 *.py             scripts, in the order of section 3 (activo.py is a module)
 run.log          log of the full midterm.py run
 ```
