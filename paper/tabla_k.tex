@@ -1,0 +1,20 @@
+% generado por generar_paper.py — no editar a mano
+\begin{table}[H]
+\centering\scriptsize
+\caption{Recall y NDCG para $K=5$ y $K=20$. El semiancho del IC 95\,\% del Recall (bootstrap sobre evaluadores) es a lo más 0{,}003.}
+\label{tab:k}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Modelo & Recall@5 & NDCG@5 & Recall@20 & NDCG@20 \\
+\midrule
+Random & 0{,}0030 & 0{,}0018 & 0{,}0118 & 0{,}0042 \\
+Most Popular & 0{,}0494 & 0{,}0336 & 0{,}1167 & 0{,}0524 \\
+CB TF-IDF & 0{,}0355 & 0{,}0225 & 0{,}1046 & 0{,}0417 \\
+CB embeddings & 0{,}0185 & 0{,}0119 & 0{,}0507 & 0{,}0208 \\
+LTR & 0{,}2089 & 0{,}1414 & 0{,}4148 & 0{,}1998 \\
+EV-A ($\beta=0{,}2$) & 0{,}1780 & 0{,}1163 & 0{,}3867 & 0{,}1754 \\
+EV-B ($\beta=0{,}3$) & 0{,}1482 & 0{,}0957 & 0{,}3545 & 0{,}1538 \\
+\bottomrule
+\end{tabular}
+\end{table}

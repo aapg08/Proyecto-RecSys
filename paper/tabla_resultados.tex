@@ -1,0 +1,55 @@
+% generado por generar_paper.py — no editar a mano
+\begin{table}[H]
+\centering\scriptsize
+\caption{Resultados en el conjunto de prueba ($K=10$; 100.000 eventos), separados en dos bloques con las mismas filas. Recall con intervalo de confianza al 95\,\% por bootstrap sobre evaluadores (los IC de las demás métricas están en el repositorio). $\Delta$Var y $V$ en unidades de $10^{-3}$. Los parámetros de las reglas se eligieron solo con validación (Sección~\ref{sec:parametros}).}
+\label{tab:resultados}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Modelo & Recall@10 [IC 95\,\%] & NDCG@10 & Cobertura \\
+\midrule
+Random & 0{,}0060 [0{,}0056; 0{,}0065] & 0{,}0028 & 0{,}9631 \\
+Most Popular & 0{,}0767 [0{,}0752; 0{,}0785] & 0{,}0424 & 0{,}0159 \\
+Content-Based (TF-IDF) & 0{,}0619 [0{,}0606; 0{,}0634] & 0{,}0310 & 0{,}4509 \\
+Content-Based (embeddings) & 0{,}0306 [0{,}0295; 0{,}0317] & 0{,}0157 & 0{,}3846 \\
+LTR entrenado & 0{,}3017 [0{,}2988; 0{,}3046] & 0{,}1713 & 0{,}3334 \\
+\midrule
+Consenso puro ($\Delta$Var) & 0{,}0007 [0{,}0006; 0{,}0009] & 0{,}0003 & 0{,}4359 \\
+Valor puro ($V$) & 0{,}0015 [0{,}0013; 0{,}0018] & 0{,}0007 & 0{,}1134 \\
+\midrule
+EV, criterio A ($\beta=0{,}2$) & 0{,}2719 [0{,}2693; 0{,}2745] & 0{,}1465 & 0{,}4345 \\
+Recorte, criterio A ($M=15$) & 0{,}2525 [0{,}2496; 0{,}2550] & 0{,}1072 & 0{,}3960 \\
+Percentiles, criterio A ($\lambda=0{,}99$) & 0{,}2861 [0{,}2831; 0{,}2890] & 0{,}1373 & 0{,}4172 \\
+\midrule
+EV, criterio B ($\beta=0{,}3$) & 0{,}2367 [0{,}2340; 0{,}2397] & 0{,}1241 & 0{,}4773 \\
+Recorte, criterio B ($M=40$) & 0{,}1114 [0{,}1096; 0{,}1133] & 0{,}0463 & 0{,}5350 \\
+Percentiles, criterio B ($\lambda=0{,}9$) & 0{,}0684 [0{,}0669; 0{,}0700] & 0{,}0312 & 0{,}7497 \\
+\bottomrule
+\end{tabular}
+
+\vspace{6pt}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Modelo & AporteMinoría & $\Delta$Var & $V$ \\
+\midrule
+Random & 0{,}5001 & 1{,}774 & 5{,}56 \\
+Most Popular & 0{,}4944 & 0{,}008 & 0{,}09 \\
+Content-Based (TF-IDF) & 0{,}4847 & 1{,}682 & 5{,}20 \\
+Content-Based (embeddings) & 0{,}4890 & 1{,}670 & 4{,}84 \\
+LTR entrenado & 0{,}4712 & 0{,}447 & 1{,}65 \\
+\midrule
+Consenso puro ($\Delta$Var) & 0{,}8227 & 3{,}965 & 9{,}85 \\
+Valor puro ($V$) & 0{,}8722 & 2{,}429 & 28{,}39 \\
+\midrule
+EV, criterio A ($\beta=0{,}2$) & 0{,}5204 & 0{,}804 & 4{,}48 \\
+Recorte, criterio A ($M=15$) & 0{,}4781 & 0{,}634 & 2{,}53 \\
+Percentiles, criterio A ($\lambda=0{,}99$) & 0{,}5035 & 0{,}700 & 2{,}34 \\
+\midrule
+EV, criterio B ($\beta=0{,}3$) & 0{,}5539 & 1{,}005 & 6{,}23 \\
+Recorte, criterio B ($M=40$) & 0{,}5536 & 1{,}180 & 6{,}55 \\
+Percentiles, criterio B ($\lambda=0{,}9$) & 0{,}6735 & 2{,}496 & 6{,}98 \\
+\midrule
+Flujo observado (X) & 0{,}3251 & 0{,}497 & 1{,}73 \\
+\bottomrule
+\end{tabular}
+\end{table}
